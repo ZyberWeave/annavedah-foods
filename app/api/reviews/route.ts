@@ -6,6 +6,7 @@ import { verifySession } from '@/lib/auth';
 import { rateLimitOr429 } from '@/lib/rate-limit';
 import { PAID_ORDER_STATUSES } from '@/lib/order-status';
 import { getProductBySlug } from '@/lib/products';
+import { validateName, validateNameCharacters } from '@/lib/validations';
 
 function normalizeProductName(value: string) {
   return value.trim().toLocaleLowerCase('en-IN').replace(/\s+/g, ' ');
@@ -86,11 +87,20 @@ export async function POST(request: NextRequest) {
     if (block) return block;
 
     const body = await request.json();
-    const { productSlug, location, rating, title, reviewBody } = body;
+    const { productSlug, name, location, rating, title, reviewBody } = body;
 
     // Validation
     if (!productSlug || typeof productSlug !== 'string' || !title?.trim() || !reviewBody?.trim()) {
       return NextResponse.json({ error: 'All fields are required' }, { status: 400 });
+    }
+    if (name !== undefined) {
+      if (typeof name !== 'string') {
+        return NextResponse.json({ error: 'Name must be text' }, { status: 400 });
+      }
+      const nameResult = validateName(name);
+      if (!nameResult.valid) {
+        return NextResponse.json({ error: nameResult.message }, { status: 400 });
+      }
     }
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
       return NextResponse.json({ error: 'Rating must be a whole number between 1 and 5' }, { status: 400 });
@@ -159,6 +169,13 @@ export async function POST(request: NextRequest) {
       .limit(1);
     if (!reviewer) {
       return NextResponse.json({ error: 'Account not found' }, { status: 401 });
+    }
+    const accountNameResult = validateNameCharacters(reviewer.name, 'Account name');
+    if (!accountNameResult.valid) {
+      return NextResponse.json(
+        { error: `${accountNameResult.message}. Please update your profile before submitting a review.` },
+        { status: 400 },
+      );
     }
 
     const [review] = await db.insert(productReviews).values({

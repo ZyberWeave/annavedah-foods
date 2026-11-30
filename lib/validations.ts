@@ -41,11 +41,21 @@ export function validatePassword(password: string): ValidationResult {
 }
 
 // ─── Name ─────────────────────────────────────────────────────────────────────
+export function validateNameCharacters(name: string, label = 'Name'): ValidationResult {
+  if (/\p{Nd}/u.test(name)) return { valid: false, message: `${label} should not contain numbers` }
+  return { valid: true, message: '' }
+}
+
 export function validateName(name: string, label = 'Name'): ValidationResult {
   if (!name.trim()) return { valid: false, message: `${label} is required` }
   if (name.trim().length < 2) return { valid: false, message: `${label} must be at least 2 characters` }
-  if (/\d/.test(name)) return { valid: false, message: `${label} should not contain numbers` }
-  return { valid: true, message: '' }
+  return validateNameCharacters(name, label)
+}
+
+export function validateLastName(name: unknown): ValidationResult {
+  if (name == null) return { valid: true, message: '' }
+  if (typeof name !== 'string') return { valid: false, message: 'Last name must be text' }
+  return validateNameCharacters(name, 'Last name')
 }
 
 export function validateContactName(name: string): ValidationResult {

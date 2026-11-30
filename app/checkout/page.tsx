@@ -7,7 +7,7 @@ import { validateCoupon, coupons } from '@/lib/coupons'
 import { Button } from '@/components/ui/button'
 import Image from 'next/image'
 import { CheckCircle2, Loader2, MapPin, ShieldCheck, Truck, ChevronRight, AlertCircle, Tag, X, Ticket, ChevronDown, ChevronUp, Minus, Plus, Save } from 'lucide-react'
-import { validateCity, validateEmail, validatePhone, validateName, validateRequired } from '@/lib/validations'
+import { validateCity, validateEmail, validateLastName, validatePhone, validateName, validateRequired } from '@/lib/validations'
 import Breadcrumbs from '@/components/Breadcrumbs'
 import { toast } from 'sonner'
 import { calculateGst, calculateOrderTotal } from '@/lib/tax'
@@ -208,7 +208,7 @@ export default function CheckoutPage() {
 
   function set(field: keyof FormData, value: string) {
     setForm(f => ({ ...f, [field]: value }))
-    setErrors(e => ({ ...e, [field]: '' }))
+    setErrors(e => ({ ...e, [field]: field === 'lastName' ? validateLastName(value).message : '' }))
     if (field !== 'email') setAddressSaved(false)
   }
 
@@ -229,6 +229,8 @@ export default function CheckoutPage() {
     const errs: Partial<FormData> = {}
     const nameResult = validateName(form.firstName, 'First name')
     if (!nameResult.valid) errs.firstName = nameResult.message
+    const lastNameResult = validateLastName(form.lastName)
+    if (!lastNameResult.valid) errs.lastName = lastNameResult.message
     const emailResult = validateEmail(form.email)
     if (!emailResult.valid) errs.email = emailResult.message
     const phoneResult = validatePhone(form.phone)
@@ -557,8 +559,17 @@ export default function CheckoutPage() {
                   {errors.firstName && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" />{errors.firstName}</p>}
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Last Name</label>
-                  <input className={inputClass('lastName')} placeholder="Desai" value={form.lastName} onChange={e => set('lastName', e.target.value)} />
+                  <label htmlFor="checkout-last-name" className="text-xs font-medium text-muted-foreground mb-1 block">Last Name</label>
+                  <input
+                    id="checkout-last-name"
+                    className={inputClass('lastName')}
+                    placeholder="Desai"
+                    value={form.lastName}
+                    onChange={e => set('lastName', e.target.value)}
+                    aria-invalid={Boolean(errors.lastName)}
+                    aria-describedby={errors.lastName ? 'checkout-last-name-error' : undefined}
+                  />
+                  {errors.lastName && <p id="checkout-last-name-error" className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" />{errors.lastName}</p>}
                 </div>
               </div>
 

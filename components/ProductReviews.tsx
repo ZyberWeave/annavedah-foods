@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useId } from 'react'
 import { Star, ThumbsUp, Verified, Loader2, MessageSquare, ChevronDown } from 'lucide-react'
+import { validateName } from '@/lib/validations'
 
 type Review = {
   id: number
@@ -59,6 +60,7 @@ function InteractiveStar({ n, value, hovered, onHover, onClick }: {
 }
 
 export default function ProductReviews({ productSlug }: { productSlug: string }) {
+  const nameId = useId()
   const [reviews, setReviews] = useState<Review[]>([])
   const [stats, setStats] = useState<Stats>({ count: 0, avg: 0, r5: 0, r4: 0, r3: 0, r2: 0, r1: 0 })
   const [loading, setLoading] = useState(true)
@@ -120,8 +122,7 @@ export default function ProductReviews({ productSlug }: { productSlug: string })
   const validateReviewField = (field: string, value: string) => {
     let error = ''
     if (field === 'name') {
-      if (!value.trim()) error = 'Name is required'
-      else if (value.trim().length < 2) error = 'Name must be at least 2 characters'
+      error = validateName(value).message
     }
     if (field === 'title') {
       if (!value.trim()) error = 'Review title is required'
@@ -142,7 +143,7 @@ export default function ProductReviews({ productSlug }: { productSlug: string })
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     // Validate all fields
-    const nameErr = !draft.name.trim() ? 'Name is required' : draft.name.trim().length < 2 ? 'Name must be at least 2 characters' : ''
+    const nameErr = validateName(draft.name).message
     const titleErr = !draft.title.trim() ? 'Review title is required' : draft.title.trim().length < 3 ? 'Title must be at least 3 characters' : ''
     const bodyErr = !draft.body.trim() ? 'Review body is required' : draft.body.trim().length < 20 ? 'Please write at least 20 characters' : ''
     
@@ -319,8 +320,9 @@ export default function ProductReviews({ productSlug }: { productSlug: string })
               {/* Name + Location */}
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold uppercase tracking-wider text-[#6b5347] block mb-1.5">Your name *</label>
+                  <label htmlFor={nameId} className="text-xs font-semibold uppercase tracking-wider text-[#6b5347] block mb-1.5">Your name *</label>
                   <input
+                    id={nameId}
                     placeholder="e.g., Priya Sharma"
                     value={draft.name}
                     onChange={(e) => {
@@ -328,12 +330,14 @@ export default function ProductReviews({ productSlug }: { productSlug: string })
                       if (reviewTouched.name) validateReviewField('name', e.target.value)
                     }}
                     onBlur={() => handleReviewBlur('name', draft.name)}
+                    aria-invalid={Boolean(reviewErrors.name)}
+                    aria-describedby={reviewErrors.name ? `${nameId}-error` : undefined}
                     className={`w-full px-4 py-2.5 rounded-xl border-2 focus:outline-none bg-white transition-colors ${
                       reviewTouched.name && reviewErrors.name ? 'border-red-400' : 'border-[#e8ddd0] focus:border-[#c9a45c]'
                     }`}
                   />
                   {reviewTouched.name && reviewErrors.name && (
-                    <p className="text-red-500 text-[11px] mt-1">{reviewErrors.name}</p>
+                    <p id={`${nameId}-error`} className="text-red-500 text-[11px] mt-1">{reviewErrors.name}</p>
                   )}
                 </div>
                 <div>

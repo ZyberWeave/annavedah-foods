@@ -13,6 +13,7 @@ import { PAID_ORDER_STATUSES } from '@/lib/order-status'
 import { isTestServiceablePincode } from '@/lib/serviceability-overrides'
 import { deductInventoryForOrder, restoreInventoryForRefund } from '@/lib/inventory'
 import { GST_PERCENT } from '@/lib/tax'
+import { validateLastName } from '@/lib/validations'
 
 export async function POST(req: NextRequest) {
   try {
@@ -155,6 +156,11 @@ export async function POST(req: NextRequest) {
         },
         { status: 409 },
       )
+    }
+
+    const lastNameResult = validateLastName(customer.lastName)
+    if (!lastNameResult.valid) {
+      return NextResponse.json({ error: lastNameResult.message }, { status: 400 })
     }
 
     const now = new Date()
