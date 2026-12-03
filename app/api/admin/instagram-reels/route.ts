@@ -4,6 +4,7 @@ import { instagramReels } from '@/lib/schema';
 import { requireAdmin } from '@/lib/auth';
 import { eq, asc } from 'drizzle-orm';
 import { toPositiveInt } from '@/lib/validate-id';
+import { normalizeInstagramPermalink } from '@/lib/instagram';
 
 // GET all reels (admin view - includes inactive)
 export async function GET() {
@@ -24,10 +25,11 @@ export async function POST(req: NextRequest) {
   if (response) return response;
 
   const body = await req.json();
-  const { permalink, caption } = body;
+  const { caption } = body;
+  const permalink = normalizeInstagramPermalink(body.permalink);
 
   if (!permalink) {
-    return NextResponse.json({ error: 'Permalink is required' }, { status: 400 });
+    return NextResponse.json({ error: 'Enter an Instagram post or reel link' }, { status: 400 });
   }
 
   // Get max display order
@@ -62,7 +64,13 @@ export async function PATCH(req: NextRequest) {
   const updateData: Record<string, any> = {};
   if (typeof active === 'boolean') updateData.active = active;
   if (typeof displayOrder === 'number') updateData.displayOrder = displayOrder;
-  if (permalink) updateData.permalink = permalink;
+  if (permalink !== undefined) {
+    const normalized = normalizeInstagramPermalink(permalink);
+    if (!normalized) {
+      return NextResponse.json({ error: 'Enter an Instagram post or reel link' }, { status: 400 });
+    }
+    updateData.permalink = normalized;
+  }
   if (typeof caption === 'string') updateData.caption = caption || null;
 
   const [updated] = await db

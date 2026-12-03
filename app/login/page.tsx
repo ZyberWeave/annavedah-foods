@@ -1,12 +1,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Loader2, Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { validateEmail, validateRequired } from '@/lib/validations';
 import { toast } from 'sonner';
+import { getCurrentUser } from '@/lib/current-user';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -14,7 +14,6 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const router = useRouter();
 
   useEffect(() => {
     const oauthError = new URLSearchParams(window.location.search).get('oauth_error');
@@ -25,12 +24,14 @@ export default function LoginPage() {
       });
     }
 
-    fetch('/api/auth/me', { cache: 'no-store' })
-      .then((response) => {
-        if (response.ok) window.location.assign('/dashboard');
+    let active = true;
+    getCurrentUser()
+      .then((user) => {
+        if (active && user) window.location.assign('/dashboard');
       })
       .catch(() => {});
-  }, [router]);
+    return () => { active = false; };
+  }, []);
 
   // Per-field errors & touched state for inline validation
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
@@ -89,8 +90,6 @@ export default function LoginPage() {
       if (!res.ok) {
         throw new Error(data.error || 'Incorrect email or password');
       }
-
-      window.dispatchEvent(new Event('auth-changed'));
 
       // Full-page navigation guarantees fresh cookie recognition across middleware and RSC
       const params = new URLSearchParams(window.location.search);

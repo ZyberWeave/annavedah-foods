@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 
 export const CART_LIMIT = 10
 const AUTH_CHANGED_EVENT = 'auth-changed'
+const GUEST_CART_KEY = 'annavedah_cart'
 
 type CartItem = {
   product: Product
@@ -25,6 +26,7 @@ export type AppliedCoupon = {
 
 type CartContextValue = {
   items: CartItem[]
+  isReady: boolean
   add: (id: number, pack?: { size: string; price: number }, qty?: number, opts?: { silent?: boolean }) => void
   remove: (id: number, size?: string) => void
   updateQty: (id: number, size: string | undefined, qty: number) => void
@@ -64,6 +66,7 @@ function mergeCartItems(serverItems: CartItem[], localItems: CartItem[]): CartIt
     const key = existsKey(localItem)
     if (!serverKeys.has(key)) {
       merged.push(localItem)
+      serverKeys.add(key)
     }
   }
 
@@ -74,6 +77,7 @@ function hydrateCartItems(items: CartItem[], productMap: Map<number, Product>): 
   const hydrated: CartItem[] = []
 
   for (const item of items) {
+    if (!item?.product) continue
     const product =
       productMap.get(item.product.id) ||
       staticProducts.find(
@@ -121,17 +125,28 @@ function getCartSignature(items: CartItem[]): string {
   )
 }
 
+function readLocalCart(key: string, productMap: Map<number, Product>): CartItem[] | null {
+  try {
+    const stored = JSON.parse(localStorage.getItem(key) ?? 'null')
+    return Array.isArray(stored) ? hydrateCartItems(stored, productMap).slice(0, CART_LIMIT) : null
+  } catch {
+    return null
+  }
+}
+
 export function CartProvider({ children }: { children: ReactNode }) {
   const { productMap } = useProductsData()
   const [items, setItems] = useState<CartItem[]>([])
+  const [isReady, setIsReady] = useState(false)
+  const [cartRevision, setCartRevision] = useState(0)
   const [isOpen, setIsOpen] = useState(false)
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null)
-  const isFirstRender = useRef(true)
   const itemsRef = useRef<CartItem[]>([])
   const productMapRef = useRef(productMap)
+  const accountRef = useRef<{ id: number; key: string; savedSignature: string; invalidated: boolean } | null>(null)
+  const saveInFlight = useRef<Promise<boolean> | null>(null)
   const syncInFlight = useRef(false)
-  const pendingSyncRef = useRef(false)
-  const pendingSyncToastRef = useRef(false)
+  const sessionVersion = useRef(0)
 
   useEffect(() => {
     itemsRef.current = items
@@ -141,142 +156,134 @@ export function CartProvider({ children }: { children: ReactNode }) {
     productMapRef.current = productMap
   }, [productMap])
 
-  const writeLocalCart = useCallback((nextItems: CartItem[]) => {
-    localStorage.setItem('annavedah_cart', JSON.stringify(nextItems))
-  }, [])
-
   const persistServerCart = useCallback(async (nextItems: CartItem[]) => {
-    const res = await fetch('/api/cart', {
+    const account = accountRef.current
+    if (!account || account.invalidated) return false
+    while (saveInFlight.current) {
+      await saveInFlight.current
+    }
+    if (accountRef.current !== account || account.invalidated) return false
+
+    const signature = getCartSignature(nextItems)
+    if (signature === account.savedSignature) return true
+
+    const request = fetch('/api/cart', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items: nextItems }),
+      body: JSON.stringify({ items: nextItems, userId: account.id }),
       cache: 'no-store',
-    })
+    }).then((response) => {
+      if (response.status === 401 || response.status === 409) account.invalidated = true
+      if (response.ok) {
+        account.savedSignature = signature
+        if (getCartSignature(itemsRef.current) === signature) localStorage.removeItem(account.key)
+      }
+      return response.ok
+    }).catch(() => false)
 
-    return res.ok
+    saveInFlight.current = request
+    try {
+      return await request
+    } finally {
+      saveInFlight.current = null
+    }
   }, [])
 
   const replaceCart = useCallback((nextItems: CartItem[]) => {
+    itemsRef.current = nextItems
     setItems(nextItems)
-    writeLocalCart(nextItems)
-  }, [writeLocalCart])
+  }, [])
 
-  const syncAccountCart = useCallback(async ({
-    baseItems,
-    mergeLocal = true,
-    showMergeToast = false,
-  }: {
-    baseItems?: CartItem[]
-    mergeLocal?: boolean
-    showMergeToast?: boolean
-  } = {}) => {
-    if (syncInFlight.current) {
-      pendingSyncRef.current = true
-      pendingSyncToastRef.current = pendingSyncToastRef.current || showMergeToast
-      return
-    }
+  const syncAccountCart = useCallback(async function syncAccountCart() {
+    if (syncInFlight.current) return
     syncInFlight.current = true
+    const version = sessionVersion.current
 
     try {
-      const authRes = await fetch('/api/auth/me', { cache: 'no-store' })
-      if (!authRes.ok) return
-
+      await saveInFlight.current
       const cartRes = await fetch('/api/cart', { cache: 'no-store' })
       if (!cartRes.ok) return
 
-      const data = await cartRes.json()
-      const localItems = baseItems ?? itemsRef.current
-      const serverItems = Array.isArray(data.cart)
-        ? hydrateCartItems(data.cart, productMapRef.current).slice(0, CART_LIMIT)
+      const { cart, userId } = await cartRes.json()
+      if (version !== sessionVersion.current) return
+
+      const previousAccount = accountRef.current
+      const products = productMapRef.current
+      if (typeof userId !== 'number') {
+        accountRef.current = null
+        if (previousAccount) {
+          replaceCart(readLocalCart(GUEST_CART_KEY, products) ?? [])
+          setAppliedCoupon(null)
+        }
+        return
+      }
+
+      const serverItems = Array.isArray(cart)
+        ? hydrateCartItems(cart, products).slice(0, CART_LIMIT)
         : []
+      const serverSignature = getCartSignature(serverItems)
+      const key = `${GUEST_CART_KEY}:${userId}`
+      const sameAccount = previousAccount?.id === userId
+      const currentItems = itemsRef.current
+      const guestItems = previousAccount ? [] : currentItems
+      const pendingItems = sameAccount
+        ? (getCartSignature(currentItems) !== previousAccount.savedSignature ? currentItems : null)
+        : readLocalCart(key, products)
+      const nextItems = mergeCartItems(pendingItems ?? serverItems, guestItems)
+      const nextSignature = getCartSignature(nextItems)
 
-      if (serverItems.length > 0 && mergeLocal && localItems.length > 0) {
-        const merged = mergeCartItems(serverItems, localItems)
-        const mergedSignature = getCartSignature(merged)
-        const localSignature = getCartSignature(localItems)
-        const serverSignature = getCartSignature(serverItems)
-
-        if (mergedSignature !== localSignature) {
-          replaceCart(merged)
-        }
-
-        if (mergedSignature !== serverSignature) {
-          await persistServerCart(merged)
-          if (showMergeToast) {
-            toast.info('Cart synced', {
-              description: 'Your account cart was combined with this device cart.',
-            })
-          }
-        }
-
-        return
+      accountRef.current = { id: userId, key, savedSignature: serverSignature, invalidated: false }
+      if (!sameAccount && previousAccount) setAppliedCoupon(null)
+      if (nextSignature !== getCartSignature(currentItems)) replaceCart(nextItems)
+      if (nextSignature !== serverSignature) {
+        localStorage.setItem(key, JSON.stringify(nextItems))
+      } else {
+        localStorage.removeItem(key)
       }
+      if (!previousAccount) localStorage.removeItem(GUEST_CART_KEY)
 
-      if (serverItems.length > 0) {
-        if (getCartSignature(serverItems) !== getCartSignature(localItems)) {
-          replaceCart(serverItems)
-        }
-        return
-      }
-
-      if (localItems.length > 0) {
-        await persistServerCart(localItems)
+      const saved = await persistServerCart(nextItems)
+      if (saved && guestItems.length > 0 && serverItems.length > 0 && nextSignature !== serverSignature) {
+        toast.info('Cart synced', {
+          description: 'Your account cart was combined with this device cart.',
+        })
       }
     } catch {
-      // Best-effort sync only. Local cart stays usable even if auth or network fails.
+      // Keep the device cart usable while account sync is unavailable.
     } finally {
       syncInFlight.current = false
-      if (pendingSyncRef.current) {
-        pendingSyncRef.current = false
-        const showQueuedToast = pendingSyncToastRef.current
-        pendingSyncToastRef.current = false
-        void syncAccountCart({ showMergeToast: showQueuedToast })
+      if (version !== sessionVersion.current) {
+        void syncAccountCart()
+      } else {
+        setIsReady(true)
+        setCartRevision(revision => revision + 1)
       }
     }
   }, [persistServerCart, replaceCart])
 
   useEffect(() => {
-    let localItems: CartItem[] = []
-    const localCart = localStorage.getItem('annavedah_cart')
-    if (localCart) {
-      try {
-        localItems = hydrateCartItems(JSON.parse(localCart), productMapRef.current)
-        if (localItems.length > CART_LIMIT) {
-          localItems = localItems.slice(0, CART_LIMIT)
-        }
-        setItems(localItems)
-      } catch {}
-    }
-
-    void syncAccountCart({
-      baseItems: localItems,
-      showMergeToast: localItems.length > 0,
-    })
-  }, [syncAccountCart])
+    const localItems = readLocalCart(GUEST_CART_KEY, productMapRef.current)
+    if (localItems) replaceCart(localItems)
+    void syncAccountCart()
+  }, [replaceCart, syncAccountCart])
 
   useEffect(() => {
     const handleAuthChanged = () => {
-      void syncAccountCart({ showMergeToast: true })
+      sessionVersion.current += 1
+      if (accountRef.current) accountRef.current.invalidated = true
+      void syncAccountCart()
     }
 
     const handleFocus = () => {
       void syncAccountCart()
     }
 
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        void syncAccountCart()
-      }
-    }
-
     window.addEventListener(AUTH_CHANGED_EVENT, handleAuthChanged)
     window.addEventListener('focus', handleFocus)
-    document.addEventListener('visibilitychange', handleVisibilityChange)
 
     return () => {
       window.removeEventListener(AUTH_CHANGED_EVENT, handleAuthChanged)
       window.removeEventListener('focus', handleFocus)
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
   }, [syncAccountCart])
 
@@ -285,19 +292,28 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [productMap])
 
   useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false
+    if (itemsRef.current !== items) return
+    const account = accountRef.current
+    if (!account) {
+      localStorage.setItem(GUEST_CART_KEY, JSON.stringify(items))
       return
     }
 
-    writeLocalCart(items)
+    if (getCartSignature(items) === account.savedSignature && !saveInFlight.current) {
+      localStorage.removeItem(account.key)
+    } else {
+      localStorage.setItem(account.key, JSON.stringify(items))
+    }
 
     const timer = setTimeout(() => {
-      persistServerCart(items).catch(() => {})
+      if (syncInFlight.current || accountRef.current !== account || account.invalidated) return
+      void persistServerCart(items).then(() => {
+        if (account.invalidated && accountRef.current === account) void syncAccountCart()
+      })
     }, 1000)
 
     return () => clearTimeout(timer)
-  }, [items, persistServerCart, writeLocalCart])
+  }, [cartRevision, items, persistServerCart, syncAccountCart])
 
   const openCart = useCallback(() => setIsOpen(true), [])
   const closeCart = useCallback(() => setIsOpen(false), [])
@@ -375,11 +391,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const clearCart = useCallback(() => {
-    setItems([])
+    replaceCart([])
     setAppliedCoupon(null)
-    localStorage.removeItem('annavedah_cart')
-    persistServerCart([]).catch(() => {})
-  }, [persistServerCart])
+    if (!syncInFlight.current) void persistServerCart([])
+  }, [persistServerCart, replaceCart])
 
   const total = items.reduce((sum, item) => sum + (item.selectedPack ? item.selectedPack.price : item.product.price) * item.qty, 0)
   const count = items.reduce((sum, item) => sum + item.qty, 0)
@@ -427,7 +442,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <CartContext.Provider value={{ items, add, remove, updateQty, changePack, clearCart, total, count, isOpen, openCart, closeCart, appliedCoupon, applyCoupon, removeCoupon, isFull: uniqueItemCount(items) >= CART_LIMIT }}>
+    <CartContext.Provider value={{ items, isReady, add, remove, updateQty, changePack, clearCart, total, count, isOpen, openCart, closeCart, appliedCoupon, applyCoupon, removeCoupon, isFull: uniqueItemCount(items) >= CART_LIMIT }}>
       {children}
     </CartContext.Provider>
   )

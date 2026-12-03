@@ -5,6 +5,7 @@ const scriptSources = [
   ...(process.env.NODE_ENV === 'development' ? ["'unsafe-eval'"] : []),
   'https://checkout.razorpay.com',
   'https://connect.facebook.net',
+  'https://www.instagram.com/embed.js',
 ].join(' ')
 
 const contentSecurityPolicy = [
@@ -18,7 +19,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline' https:",
   `script-src ${scriptSources}`,
   "connect-src 'self' https:",
-  'frame-src https://api.razorpay.com https://checkout.razorpay.com https://www.google.com https://maps.google.com',
+  'frame-src https://api.razorpay.com https://checkout.razorpay.com https://www.google.com https://maps.google.com https://www.instagram.com',
 ].join('; ')
 
 const nextConfig = {

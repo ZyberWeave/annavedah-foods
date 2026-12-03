@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Loader2, Eye, EyeOff, AlertCircle, Lock } from 'lucide-react';
 import { ADMIN_SLUG } from '@/lib/admin-config';
+import { getCurrentUser } from '@/lib/current-user';
 
 export default function SecureLoginPage() {
   const [email, setEmail] = useState('');
@@ -12,7 +12,13 @@ export default function SecureLoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const router = useRouter();
+  useEffect(() => {
+    let active = true;
+    getCurrentUser().then((user) => {
+      if (active && user?.role === 'admin') window.location.replace(`/${ADMIN_SLUG}`);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,7 +44,7 @@ export default function SecureLoginPage() {
         throw new Error(data.error || 'Authentication failed');
       }
 
-      router.push(`/${ADMIN_SLUG}`);
+      window.location.replace(`/${ADMIN_SLUG}`);
     } catch (err: any) {
       setError(err.message);
     } finally {

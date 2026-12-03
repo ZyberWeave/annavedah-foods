@@ -42,7 +42,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
 
-    await createSession(user.id, user.role);
+    await createSession(user.id, user.role, user.passwordChangedAt);
 
     return NextResponse.json(
       { user: { id: user.id, name: user.name, email: user.email, role: user.role } },

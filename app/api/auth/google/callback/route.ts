@@ -135,7 +135,7 @@ export async function GET(request: NextRequest) {
       throw new Error('Google account could not be persisted');
     }
 
-    await createSession(user.id, user.role);
+    await createSession(user.id, user.role, user.passwordChangedAt);
 
     if (created) {
       try {

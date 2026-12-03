@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { getCurrentUser } from '@/lib/current-user';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
@@ -37,11 +38,13 @@ export default function RegisterPage() {
 
   useEffect(() => {
     setMounted(true);
-    fetch('/api/auth/me', { cache: 'no-store' })
-      .then((response) => {
-        if (response.ok) router.replace('/dashboard');
+    let active = true;
+    getCurrentUser()
+      .then((user) => {
+        if (active && user) router.replace('/dashboard');
       })
       .catch(() => {});
+    return () => { active = false; };
   }, [router]);
 
   const validateField = (field: string, value: string) => {
@@ -128,8 +131,6 @@ export default function RegisterPage() {
         setLoading(false);
         return;
       }
-
-      window.dispatchEvent(new Event('auth-changed'));
 
       const params = new URLSearchParams(window.location.search);
       const redirectPath = params.get('redirect');

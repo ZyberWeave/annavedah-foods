@@ -10,6 +10,7 @@ import { useWishlist } from '@/components/wishlist-context'
 import AnnouncementBar from '@/components/AnnouncementBar'
 import MegaMenu from '@/components/MegaMenu'
 import SearchOverlay from '@/components/SearchOverlay'
+import { getCurrentUser, type CurrentUser } from '@/lib/current-user'
 
 const navItems = [
   { label: 'Home', href: '/' },
@@ -46,16 +47,14 @@ export default function Header() {
   const { count: wishlistCount } = useWishlist()
   const pathname = usePathname()
 
-  const [user, setUser] = useState<any>(null)
+  const [user, setUser] = useState<CurrentUser | null>(null)
 
   useEffect(() => {
-    fetch('/api/auth/me')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.user) setUser(data.user)
-        else setUser(null)
-      })
-      .catch(() => setUser(null))
+    let active = true
+    getCurrentUser()
+      .then((user) => { if (active) setUser(user) })
+      .catch(() => {})
+    return () => { active = false }
   }, [pathname])
 
   useEffect(() => {

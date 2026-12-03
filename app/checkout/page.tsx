@@ -11,7 +11,7 @@ import { validateCity, validateEmail, validateLastName, validatePhone, validateN
 import Breadcrumbs from '@/components/Breadcrumbs'
 import { toast } from 'sonner'
 import { calculateGst, calculateOrderTotal } from '@/lib/tax'
-import type { SavedAddress } from '@/lib/saved-address'
+import { getCurrentUser } from '@/lib/current-user'
 
 declare global {
   interface Window {
@@ -34,7 +34,7 @@ type Step = 'address' | 'payment' | 'success'
 
 export default function CheckoutPage() {
   const router = useRouter()
-  const { items, total, remove, updateQty, appliedCoupon, applyCoupon, removeCoupon } = useCart()
+  const { items, isReady: isCartReady, total, remove, updateQty, appliedCoupon, applyCoupon, removeCoupon } = useCart()
   const [step, setStep] = useState<Step>('address')
   const [loading, setLoading] = useState(false)
   const [serviceability, setServiceability] = useState<'idle' | 'checking' | 'available' | 'unavailable' | 'cod-unavailable' | 'error'>('idle')
@@ -64,6 +64,8 @@ export default function CheckoutPage() {
   const formattedGst = Number.isInteger(gstAmount) ? String(gstAmount) : gstAmount.toFixed(2)
 
   const [isAuthChecking, setIsAuthChecking] = useState(true)
+  const [sessionError, setSessionError] = useState('')
+  const [sessionAttempt, setSessionAttempt] = useState(0)
 
   const checkPin = useCallback(async (pin: string, method: 'Prepaid' | 'COD') => {
     const requestId = ++serviceabilityRequestRef.current
@@ -105,26 +107,27 @@ export default function CheckoutPage() {
 
   // Redirect if cart is empty
   useEffect(() => {
-    if (!isAuthChecking && items.length === 0 && step !== 'success') router.push('/cart')
-  }, [items, step, router, isAuthChecking])
+    if (!isAuthChecking && isCartReady && items.length === 0 && step !== 'success') router.push('/cart')
+  }, [items, step, router, isAuthChecking, isCartReady])
 
   // Auth check
   useEffect(() => {
-    fetch('/api/auth/me')
-      .then((res) => res.json())
-      .then((data) => {
-        if (!data.user) {
+    let active = true
+    getCurrentUser()
+      .then((user) => {
+        if (!active) return
+        if (!user) {
           router.push('/login?redirect=/checkout');
         } else {
-          const savedAddress = data.user.savedAddress as SavedAddress | null
+          const savedAddress = user.savedAddress
           // Pre-fill account details and reuse the customer's saved delivery
           // address when one is available.
           setForm(f => ({
             ...f,
-            firstName: data.user.name?.split(' ')[0] || '',
-            lastName: data.user.name?.split(' ').slice(1).join(' ') || '',
-            email: data.user.email || '',
-            phone: savedAddress?.phone || data.user.phone || '',
+            firstName: user.name?.split(' ')[0] || '',
+            lastName: user.name?.split(' ').slice(1).join(' ') || '',
+            email: user.email || '',
+            phone: savedAddress?.phone || user.phone || '',
             address: savedAddress?.address || '',
             city: savedAddress?.city || '',
             state: savedAddress?.state || '',
@@ -148,9 +151,10 @@ export default function CheckoutPage() {
         }
       })
       .catch(() => {
-        router.push('/login?redirect=/checkout');
+        if (active) setSessionError('Unable to verify your session. Please try again.')
       });
-  }, [router]);
+    return () => { active = false }
+  }, [router, sessionAttempt]);
 
   // Load Razorpay SDK
   useEffect(() => {
@@ -198,10 +202,18 @@ export default function CheckoutPage() {
     return () => window.clearTimeout(timer)
   }, [checkPin, form.pincode, paymentMethod])
 
-  if (isAuthChecking && step !== 'success') {
+  if ((isAuthChecking || !isCartReady) && step !== 'success') {
     return (
       <div className="min-h-screen site-page-gap pb-16 flex items-center justify-center bg-[#faf6f0]">
-        <Loader2 className="w-8 h-8 animate-spin text-[#c9a45c]" />
+        {sessionError ? (
+          <div className="text-center">
+            <p role="alert" className="mb-4">{sessionError}</p>
+            <Button onClick={() => {
+              setSessionError('')
+              setSessionAttempt(attempt => attempt + 1)
+            }}>Try again</Button>
+          </div>
+        ) : <Loader2 className="w-8 h-8 animate-spin text-[#c9a45c]" />}
       </div>
     );
   }

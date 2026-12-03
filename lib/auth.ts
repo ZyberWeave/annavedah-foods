@@ -1,4 +1,4 @@
-import { SignJWT, jwtVerify } from 'jose';
+import { SignJWT, jwtVerify, type JWTPayload } from 'jose';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { eq } from 'drizzle-orm';
@@ -6,7 +6,7 @@ import { getSessionSecretKey } from './session-secret';
 import { db } from './db';
 import { users } from './schema';
 
-export async function encrypt(payload: any) {
+async function encrypt(payload: JWTPayload) {
   return new SignJWT(payload)
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
@@ -14,9 +14,10 @@ export async function encrypt(payload: any) {
     .sign(getSessionSecretKey());
 }
 
-export async function decrypt(session: string | undefined = '') {
+async function decrypt(session: string) {
+  const key = getSessionSecretKey();
   try {
-    const { payload } = await jwtVerify(session, getSessionSecretKey(), {
+    const { payload } = await jwtVerify(session, key, {
       algorithms: ['HS256'],
     });
     return payload;
@@ -25,27 +26,13 @@ export async function decrypt(session: string | undefined = '') {
   }
 }
 
-export async function createSession(userId: number, role: string, passwordChangedAt?: Date | null) {
+export async function createSession(userId: number, role: string, passwordChangedAt: Date | null) {
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
   // Pin the session to the current passwordChangedAt stamp on the user row.
   // verifySession() compares this against the latest DB value, so any
   // password reset / change invalidates every previously issued cookie.
-  let pwc = 0;
-  if (passwordChangedAt !== undefined) {
-    pwc = passwordChangedAt ? new Date(passwordChangedAt).getTime() : 0;
-  } else {
-    try {
-      const [u] = await db
-        .select({ pwc: users.passwordChangedAt })
-        .from(users)
-        .where(eq(users.id, userId))
-        .limit(1);
-      pwc = u?.pwc ? new Date(u.pwc).getTime() : 0;
-    } catch {
-      pwc = 0;
-    }
-  }
+  const pwc = passwordChangedAt?.getTime() ?? 0;
 
   const session = await encrypt({ userId, role, expiresAt, pwc });
 
@@ -60,37 +47,35 @@ export async function createSession(userId: number, role: string, passwordChange
   });
 }
 
-export async function verifySession() {
+export async function verifySession({ throwOnError = false } = {}) {
   const cookieStore = await cookies();
   const cookie = cookieStore.get('session')?.value;
-  const session = await decrypt(cookie);
-
-  if (!session?.userId) {
-    return null;
-  }
-
-  const userId = session.userId as number;
-  const tokenPwc = typeof session.pwc === 'number' ? session.pwc : 0;
+  if (!cookie) return null;
 
   // Cross-check the password-change stamp against the current DB value.
   // If the user has since changed their password (or the row is missing),
   // the cookie is stale and the request is rejected.
   try {
+    const session = await decrypt(cookie);
+    if (!session) return null;
+    const { userId } = session;
+    if (typeof userId !== 'number' || !Number.isSafeInteger(userId) || userId <= 0) return null;
+
+    const tokenPwc = typeof session.pwc === 'number' ? session.pwc : 0;
     const [u] = await db
       .select({ pwc: users.passwordChangedAt, role: users.role })
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
     if (!u) return null;
-    const dbPwc = u.pwc ? new Date(u.pwc).getTime() : 0;
-    // Allow a 1s skew so that newly-issued tokens with the freshest stamp
-    // aren't rejected by sub-second clock drift between processes.
-    if (dbPwc - tokenPwc > 1000) return null;
+    const dbPwc = u.pwc?.getTime() ?? 0;
+    if (dbPwc !== tokenPwc) return null;
     // Pull role from the DB so a server-side role change (e.g. admin → user)
     // takes effect immediately rather than waiting for the cookie to expire.
     return { isAuth: true, userId, role: u.role };
   } catch (err) {
-    console.error('[verifySession] db lookup failed', err);
+    if (throwOnError) throw err;
+    console.error('[verifySession] verification failed', err);
     return null;
   }
 }

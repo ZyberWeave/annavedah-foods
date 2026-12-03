@@ -133,14 +133,21 @@ export async function POST(req: Request) {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const [newUser] = await db.insert(users).values({
+    const [{ passwordChangedAt, ...newUser }] = await db.insert(users).values({
       name: name.trim(),
       email,
       phone: phone ? phone.trim() : null,
       password: hashedPassword,
-    }).returning({ id: users.id, name: users.name, email: users.email, phone: users.phone, role: users.role });
+    }).returning({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      phone: users.phone,
+      role: users.role,
+      passwordChangedAt: users.passwordChangedAt,
+    });
 
-    await createSession(newUser.id, newUser.role);
+    await createSession(newUser.id, newUser.role, passwordChangedAt);
 
     // Stamp any pre-existing guest orders (userId IS NULL) for this email
     // with the new account id, so they show up in the dashboard.

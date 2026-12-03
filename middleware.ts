@@ -12,24 +12,7 @@ export async function middleware(req: NextRequest) {
   const isAdminRoute = path.startsWith(`/${ADMIN_SLUG}`);
   const isAdminLogin = path === `/${ADMIN_SLUG}/login`;
 
-  if (!isProtectedRoute) {
-    return NextResponse.next();
-  }
-
-  if (isAdminLogin) {
-    const cookie = req.cookies.get('session')?.value;
-    if (cookie) {
-      try {
-        const { payload } = await jwtVerify(cookie, getSessionSecretKey(), {
-          algorithms: ['HS256'],
-        });
-        if (payload.role === 'admin') {
-          return NextResponse.redirect(new URL(`/${ADMIN_SLUG}`, req.nextUrl));
-        }
-      } catch {
-        // Invalid token, allow login page
-      }
-    }
+  if (!isProtectedRoute || isAdminLogin) {
     return NextResponse.next();
   }
 
