@@ -48,6 +48,7 @@ type EditablePack = {
   size: string;
   price: string;
   buyPrice: string;
+  available: boolean;
 };
 
 type ProductFormState = {
@@ -77,7 +78,7 @@ function slugify(value: string) {
 }
 
 function emptyPack(): EditablePack {
-  return { size: '', price: '', buyPrice: '' };
+  return { size: '', price: '', buyPrice: '', available: true };
 }
 
 function createEmptyForm(): ProductFormState {
@@ -128,6 +129,7 @@ function productToForm(product: AdminProduct): ProductFormState {
           size: pack.size,
           price: String(pack.price),
           buyPrice: String(pack.buyPrice),
+          available: pack.available !== false,
         }))
       : [emptyPack()],
   };
@@ -244,11 +246,11 @@ export default function AdminProductsPage() {
     }));
   };
 
-  const updatePack = (index: number, key: keyof EditablePack, value: string) => {
+  const updatePack = (index: number, change: Partial<EditablePack>) => {
     setForm((prev) => ({
       ...prev,
       packPrices: prev.packPrices.map((pack, packIndex) =>
-        packIndex === index ? { ...pack, [key]: value } : pack,
+        packIndex === index ? { ...pack, ...change } : pack,
       ),
     }));
   };
@@ -334,6 +336,7 @@ export default function AdminProductsPage() {
         size: pack.size.trim(),
         price: Number(pack.price || 0),
         buyPrice: Number(pack.buyPrice || 0),
+        available: pack.available,
       }))
       .filter((pack) => pack.size),
   });
@@ -697,11 +700,11 @@ export default function AdminProductsPage() {
               </div>
               <div className="divide-y divide-[#e8ddd0]">
                 {form.packPrices.map((pack, index) => (
-                  <div key={`${index}-${pack.size}`} className="grid md:grid-cols-[1.4fr_1fr_1fr_auto] gap-3 p-4">
+                  <div key={index} className="grid md:grid-cols-[1.4fr_1fr_1fr_auto_auto] gap-3 p-4">
                     <input
                       type="text"
                       value={pack.size}
-                      onChange={(event) => updatePack(index, 'size', event.target.value)}
+                      onChange={(event) => updatePack(index, { size: event.target.value })}
                       className="px-4 py-3 border-2 border-[#e8ddd0] rounded-xl text-sm focus:outline-none focus:border-[#c9a45c]"
                       placeholder="100gm"
                     />
@@ -709,7 +712,7 @@ export default function AdminProductsPage() {
                       type="number"
                       min="0"
                       value={pack.price}
-                      onChange={(event) => updatePack(index, 'price', event.target.value)}
+                      onChange={(event) => updatePack(index, { price: event.target.value })}
                       className="px-4 py-3 border-2 border-[#e8ddd0] rounded-xl text-sm focus:outline-none focus:border-[#c9a45c]"
                       placeholder="Selling price"
                     />
@@ -717,10 +720,18 @@ export default function AdminProductsPage() {
                       type="number"
                       min="0"
                       value={pack.buyPrice}
-                      onChange={(event) => updatePack(index, 'buyPrice', event.target.value)}
+                      onChange={(event) => updatePack(index, { buyPrice: event.target.value })}
                       className="px-4 py-3 border-2 border-[#e8ddd0] rounded-xl text-sm focus:outline-none focus:border-[#c9a45c]"
                       placeholder="Cost price"
                     />
+                    <label className="flex items-center gap-2 text-sm text-[#6b5347]">
+                      <input
+                        type="checkbox"
+                        checked={pack.available}
+                        onChange={(event) => updatePack(index, { available: event.target.checked })}
+                      />
+                      Sell online
+                    </label>
                     <Button
                       type="button"
                       variant="ghost"

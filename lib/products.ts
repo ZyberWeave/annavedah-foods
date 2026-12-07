@@ -25,26 +25,18 @@ export const PRODUCT_CATEGORY_VALUES: ProductCategory[] = [
 ];
 
 const PUBLICLY_RETIRED_CATEGORIES = new Set<ProductCategory>(['Atta', 'Papad', 'Chutney']);
-const PUBLICLY_RETIRED_SLUGS = new Set(['gahu-chik-powder']);
-const BUNDLED_PRODUCT_IMAGE_OVERRIDES: Record<string, string> = {
-  'mango-powder': '/Products/dried powders/Mango powder.png',
-};
-
-// This catalogue row was originally entered with the green-mung slug, even
-// though the photographed pack is Pivala Mung. Keep the public catalogue
-// accurate while the existing orders and admin references continue to use the
-// stable database slug.
-const PUBLIC_PRODUCT_OVERRIDES: Record<string, Partial<Pick<Product, 'name' | 'nameHindi' | 'localName'>>> = {
-  'hirve-mung': {
-    name: 'Pivala Mung',
-    nameHindi: 'Pivala Mung',
-    localName: 'Gawran Pivale Moog',
-  },
-};
+const PUBLICLY_RETIRED_SLUGS = new Set([
+  'gahu-chik-powder',
+  'mango-powder',
+  'whole-wheat-photo',
+  'hirve-mung-photo',
+]);
+const TEST_PRODUCT_SLUGS = new Set(['test-powder-1rs', 'test-grain-1rs', 'test-essential-1rs']);
 
 function isPubliclyListedProduct(product: Pick<Product, 'slug' | 'category'>) {
   if (PUBLICLY_RETIRED_CATEGORIES.has(product.category)) return false;
   if (PUBLICLY_RETIRED_SLUGS.has(product.slug)) return false;
+  if (process.env.NODE_ENV !== 'development' && TEST_PRODUCT_SLUGS.has(product.slug)) return false;
 
   return !(
     product.slug.startsWith('mix-dried-vegetables-') ||
@@ -93,7 +85,7 @@ export function normalizePackPrices(value: unknown): AdminPackPrice[] {
   if (!Array.isArray(value)) return [];
 
   return value
-    .map((item) => {
+    .map((item): AdminPackPrice | null => {
       const size = typeof item?.size === 'string' ? item.size.trim() : '';
       const price = Number(item?.price ?? 0);
       const buyPrice = Number(item?.buyPrice ?? 0);
@@ -104,15 +96,17 @@ export function normalizePackPrices(value: unknown): AdminPackPrice[] {
         size,
         price: Math.max(0, Math.round(price)),
         buyPrice: Math.max(0, Math.round(buyPrice)),
-      } satisfies AdminPackPrice;
+        ...(item?.available === false ? { available: false } : {}),
+      };
     })
     .filter((item): item is AdminPackPrice => item !== null);
 }
 
 export function deriveProductPricing(packPrices: AdminPackPrice[]) {
-  const basePrice = packPrices[0]?.price ?? 0;
-  const baseCostPrice = packPrices[0]?.buyPrice ?? 0;
-  const originalPrice = packPrices.length > 1 ? packPrices[packPrices.length - 1].price : basePrice;
+  const availablePacks = packPrices.filter((pack) => pack.available !== false);
+  const basePrice = availablePacks[0]?.price ?? 0;
+  const baseCostPrice = availablePacks[0]?.buyPrice ?? 0;
+  const originalPrice = availablePacks.at(-1)?.price ?? 0;
 
   return {
     price: basePrice,
@@ -146,7 +140,7 @@ function mapRowToProductWithCosts(row: ProductRow): ProductWithCosts {
     price: row.price ?? pricing.price,
     originalPrice: row.originalPrice ?? pricing.originalPrice,
     costPrice: row.costPrice ?? pricing.costPrice,
-    image: BUNDLED_PRODUCT_IMAGE_OVERRIDES[row.slug] || row.image || '/placeholder.jpg',
+    image: row.image || '/placeholder.jpg',
     description: row.description,
     benefits,
     usage: row.usage,
@@ -166,24 +160,21 @@ function mapRowToProductWithCosts(row: ProductRow): ProductWithCosts {
  */
 function toPublicProduct(product: ProductWithCosts): Product {
   const { costPrice: _costPrice, packPrices, ...publicProduct } = product;
-
+  const availablePacks = packPrices.filter((pack) => pack.available !== false);
   const sanitizedProduct: Product = {
     ...publicProduct,
-    packPrices: packPrices.map(({ size, price }) => ({ size, price })),
+    packPrices: availablePacks.map(({ size, price }) => ({ size, price })),
   };
+  if (!availablePacks.length && packPrices.length) {
+    sanitizedProduct.price = 0;
+    sanitizedProduct.originalPrice = 0;
+  }
 
   if (sanitizedProduct.slug === 'unpolished-indrayani-rice') {
     return { ...sanitizedProduct, name: 'Semi-Polished Indrayani Rice' };
   }
 
-  if (sanitizedProduct.slug === 'mango-powder') {
-    return { ...sanitizedProduct, name: 'Mango powder' };
-  }
-
-  return {
-    ...sanitizedProduct,
-    ...PUBLIC_PRODUCT_OVERRIDES[sanitizedProduct.slug],
-  };
+  return sanitizedProduct;
 }
 
 function mapRowToAdminProduct(row: ProductRow): AdminProduct {

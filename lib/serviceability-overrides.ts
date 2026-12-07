@@ -1,7 +1,7 @@
 export const TEST_SERVICEABLE_PINCODES = new Set(['415001'])
 
 export function isTestServiceablePincode(pincode: string) {
-  return TEST_SERVICEABLE_PINCODES.has(pincode.trim())
+  return process.env.NODE_ENV === 'development' && TEST_SERVICEABLE_PINCODES.has(pincode.trim())
 }
 
 export function getTestServiceabilityResponse(deliveryPincode: string, codFlag: 0 | 1) {

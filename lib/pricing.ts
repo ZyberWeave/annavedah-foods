@@ -74,6 +74,8 @@ export async function priceCart(
       price = product.price;
     }
 
+    if (price <= 0) throw new Error(`cart[${idx}]: ${product.name} is unavailable`);
+
     items.push({ slug, name: displayName, packSize: resolvedPackSize, qty, price });
   }
 

@@ -5,6 +5,7 @@ export interface PackPrice {
 
 export interface AdminPackPrice extends PackPrice {
   buyPrice: number
+  available?: boolean
 }
 
 export type BundleItem = {
@@ -309,7 +310,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Indrayani Tandul',
     category: 'Grains',
     image: '/Products/grains/indrayani tandul.webp',
-    packPrices: [p('1kg', 70), p('2kg', 140), p('5kg', 350)],
+    packPrices: [p('1kg', 80, 39), p('2kg', 160, 77), p('5kg', 375, 193)],
   },
   {
     slug: 'unpolished-indrayani-rice',
@@ -317,7 +318,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Haatsadicha Indrayani Tandul',
     category: 'Grains',
     image: '/Products/grains/unpolished indrayani tandul.webp',
-    packPrices: [p('1kg', 80), p('2kg', 160), p('5kg', 400)],
+    packPrices: [p('1kg', 90, 44), p('2kg', 180, 88), p('5kg', 425, 220)],
   },
   {
     slug: 'maldandi-gawran-jowari',
@@ -325,7 +326,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Maldandi Jowari',
     category: 'Grains',
     image: '/Products/grains/Maldandi Jowar.webp',
-    packPrices: [p('1kg', 70), p('2kg', 140), p('5kg', 350)],
+    packPrices: [p('1kg', 115, 39), p('2kg', 230, 77), p('5kg', 500, 193)],
   },
   {
     slug: 'dagadi-jowari',
@@ -333,7 +334,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Dagadi Jowari',
     category: 'Grains',
     image: '/Products/grains/Dagadi Jowar.webp',
-    packPrices: [p('1kg', 80), p('2kg', 160), p('5kg', 400)],
+    packPrices: [p('1kg', 125, 44), p('2kg', 250, 88), p('5kg', 600, 220)],
   },
   {
     slug: 'lokwan-gahu',
@@ -341,7 +342,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Lokwan Gahu',
     category: 'Grains',
     image: '/Products/grains/Lokwan gahu.webp',
-    packPrices: [p('1kg', 45), p('2kg', 90), p('5kg', 225)],
+    packPrices: [p('1kg', 60, 25), p('2kg', 120, 50), p('5kg', 275, 124)],
   },
   {
     slug: 'bajra',
@@ -349,7 +350,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Bajri',
     category: 'Grains',
     image: '/Products/grains/Bajra.webp',
-    packPrices: [p('1kg', 60), p('2kg', 120), p('5kg', 300)],
+    packPrices: [p('1kg', 60), p('2kg', 120), p('5kg', 275, 165)],
   },
   {
     slug: 'ragi',
@@ -357,7 +358,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Nachni',
     category: 'Grains',
     image: '/Products/grains/Nachani.webp',
-    packPrices: [p('1kg', 75), p('2kg', 150), p('5kg', 375)],
+    packPrices: [p('1kg', 90, 41), p('2kg', 180, 83), p('5kg', 425, 206)],
   },
   {
     slug: 'unpolished-red-rice',
@@ -374,15 +375,15 @@ const productCatalog: ProductSeed[] = [
     localName: 'Gawran Pivale Moog',
     category: 'Pulses',
     image: '/Products/grains/Pivla moong.webp',
-    packPrices: [p('500gm', 125), p('1000gm', 250)],
+    packPrices: [p('500gm', 135, 69), p('1000gm', 270, 138)],
   },
   {
     slug: 'hirve-mung',
     name: 'Hirve Mung',
     localName: 'Gawran Hirve Moog',
     category: 'Pulses',
-    image: '/Products/grains/Hirve mug.webp',
-    packPrices: [p('500gm', 75), p('1000gm', 150)],
+    image: '/Products/lifestyle/Hirve-Mung-Lifestyle.webp',
+    packPrices: [p('500gm', 80, 41), p('1000gm', 160, 83)],
   },
   {
     slug: 'matki',
@@ -390,7 +391,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Gawran Matki',
     category: 'Pulses',
     image: '/Products/grains/Matki.webp',
-    packPrices: [p('500gm', 125), p('1000gm', 250)],
+    packPrices: [p('500gm', 140, 69), p('1000gm', 275, 138)],
   },
   {
     slug: 'rajma',
@@ -398,7 +399,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Waghya Ghevda',
     category: 'Pulses',
     image: '/Products/grains/RAJMA.webp',
-    packPrices: [p('500gm', 150), p('1000gm', 300)],
+    packPrices: [p('500gm', 115, 83), p('1000gm', 230, 165)],
   },
   {
     slug: 'chana-dal',
@@ -406,7 +407,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Gawran Harbhara Dal',
     category: 'Pulses',
     image: '/Products/grains/Chana Dal.webp',
-    packPrices: [p('500gm', 60), p('1000gm', 120)],
+    packPrices: [p('500gm', 70, 33), p('1000gm', 140, 66)],
   },
   {
     slug: 'moong-dal',
@@ -430,7 +431,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Gawran Harbhara',
     category: 'Pulses',
     image: '/Products/grains/Harbhara.webp',
-    packPrices: [p('500gm', 75), p('1000gm', 150)],
+    packPrices: [p('500gm', 80, 41), p('1000gm', 160, 83)],
   },
   {
     slug: 'masoor',
@@ -438,7 +439,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Gawran Masoor',
     category: 'Pulses',
     image: '/Products/grains/Masoor.webp',
-    packPrices: [p('500gm', 90), p('1000gm', 180)],
+    packPrices: [p('500gm', 100, 50), p('1000gm', 200, 99)],
   },
   {
     slug: 'urad-dal',
@@ -446,7 +447,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Gawran Udid Dal',
     category: 'Pulses',
     image: '/Products/grains/Urad Dal.webp',
-    packPrices: [p('500gm', 90), p('1000gm', 180)],
+    packPrices: [p('500gm', 105, 50), p('1000gm', 210, 99)],
   },
   {
     slug: 'kala-ghevda',
@@ -454,7 +455,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Gawran Kala Ghevda',
     category: 'Pulses',
     image: '/Products/grains/Black Beans.webp',
-    packPrices: [p('500gm', 75), p('1000gm', 150)],
+    packPrices: [p('500gm', 88, 41), p('1000gm', 175, 83)],
   },
   {
     slug: 'kala-ghevda-dal',
@@ -462,7 +463,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Gawran Kala Ghevda Dal',
     category: 'Pulses',
     image: '/Products/grains/Black Beans Dal.webp',
-    packPrices: [p('500gm', 75), p('1000gm', 150)],
+    packPrices: [p('500gm', 88, 41), p('1000gm', 175, 83)],
   },
   {
     slug: 'hulga',
@@ -470,7 +471,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Gawran Hulge',
     category: 'Pulses',
     image: '/Products/grains/Hulga.webp',
-    packPrices: [p('500gm', 75), p('1000gm', 150)],
+    packPrices: [p('500gm', 85, 41), p('1000gm', 170, 83)],
   },
   {
     slug: 'gavran-dhane',
@@ -478,7 +479,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Gawran Dhane',
     category: 'Pulses',
     image: '/Products/grains/dhane.webp',
-    packPrices: [p('500gm', 100), p('1000gm', 200)],
+    packPrices: [p('500gm', 110, 55), p('1000gm', 220, 110)],
   },
   {
     slug: 'kadve-waal',
@@ -486,7 +487,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Kadve Waal',
     category: 'Pulses',
     image: '/Products/grains/Kadve waal.webp',
-    packPrices: [p('500gm', 140), p('1000gm', 280)],
+    packPrices: [p('500gm', 155, 77), p('1000gm', 310, 154)],
   },
   {
     slug: 'lal-chavli',
@@ -494,7 +495,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Gawran Lal Chavli',
     category: 'Pulses',
     image: '/Products/grains/lal chavli.webp',
-    packPrices: [p('500gm', 90), p('1000gm', 180)],
+    packPrices: [p('500gm', 110, 50), p('1000gm', 220, 99)],
   },
 
   {
@@ -528,7 +529,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Toop',
     category: 'Essentials',
     image: '/Products/essentials/A2 Desi Cow ghee.webp',
-    packPrices: [p('500gm', 1150), p('1000gm', 2250)],
+    packPrices: [p('500gm', 1150), p('1000gm', 2350, 1238)],
   },
   {
     slug: 'gulkand',
@@ -536,7 +537,7 @@ const productCatalog: ProductSeed[] = [
     localName: 'Gulkand',
     category: 'Essentials',
     image: '/Products/essentials/Gulkanda.webp',
-    packPrices: [p('250gm', 150), p('500gm', 325)],
+    packPrices: [p('250gm', 200, 83), p('500gm', 375, 179)],
   },
   {
     slug: 'sukeli',
@@ -575,7 +576,11 @@ const productCatalog: ProductSeed[] = [
     localName: 'Gawran Kairiche Madavyatle Lonache',
     category: 'Essentials',
     image: '/Products/essentials/Raw Mango Pickle.webp',
-    packPrices: [p('250gm', 150)],
+    packPrices: [
+      p('250gm', 200, 83),
+      { size: '550gm', price: 375, buyPrice: 0, available: false },
+      { size: '750gm', price: 550, buyPrice: 0, available: false },
+    ],
   },
   {
     slug: 'pivla-moong-ladu',
@@ -814,9 +819,10 @@ export const products: ProductWithCosts[] = productCatalog
   .map((item, index) => {
     const defaults = categoryDefaults[item.category]
     const packPrices = item.packPrices ?? []
-    const basePrice = packPrices[0]?.price ?? 0
-    const baseCost = packPrices[0]?.buyPrice ?? 0
-    const topPrice = packPrices.length > 1 ? packPrices[packPrices.length - 1].price : basePrice
+    const availablePacks = packPrices.filter((pack) => pack.available !== false)
+    const basePrice = availablePacks[0]?.price ?? 0
+    const baseCost = availablePacks[0]?.buyPrice ?? 0
+    const topPrice = availablePacks.at(-1)?.price ?? 0
 
     return {
       id: index + 1,
