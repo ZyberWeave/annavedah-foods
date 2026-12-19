@@ -560,7 +560,7 @@ export default function RegisterPage() {
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full h-12 text-white font-bold rounded-xl transition-all duration-300 mt-2 relative overflow-hidden group"
+                className="w-full h-12 text-white font-bold rounded-xl transition-all duration-300 mt-2 relative overflow-hidden group cursor-pointer pointer-events-auto"
                 style={{
                   background: 'linear-gradient(135deg, #8b1a1a 0%, #6d1414 100%)',
                   boxShadow: '0 4px 15px -3px rgba(139,26,26,0.4)',
@@ -569,7 +569,7 @@ export default function RegisterPage() {
                 <span className="relative z-10 flex items-center justify-center gap-2">
                   {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : (step === 'details' ? 'Continue' : 'Verify & Register')}
                 </span>
-                <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                <div className="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-300"
                   style={{ background: 'linear-gradient(135deg, #a02020 0%, #8b1a1a 100%)' }} />
               </Button>
               

@@ -57,6 +57,14 @@ export async function POST(req: Request) {
 
     // If no OTP provided, generate one and send it
     if (!otp) {
+      if (!resend) {
+        console.error('[AUTH] RESEND_API_KEY is not configured; registration OTP cannot be sent.');
+        return NextResponse.json(
+          { error: 'Verification email service is temporarily unavailable. Please try again later.' },
+          { status: 503 },
+        );
+      }
+
       // crypto-strong 6-digit OTP — Math.random() is not suitable for auth secrets.
       const { randomInt } = await import('node:crypto');
       const generatedOtp = randomInt(100000, 1000000).toString();
@@ -69,7 +77,6 @@ export async function POST(req: Request) {
       });
 
       try {
-        if (resend) {
           const { error: sendError } = await resend.emails.send({
             from: 'Annavedah Foods <support@annavedahfoods.com>',
             to: email,
@@ -105,9 +112,6 @@ export async function POST(req: Request) {
             console.error('Failed to send OTP email (Resend error):', sendError);
             return NextResponse.json({ error: sendError.message || 'Failed to send verification email' }, { status: 500 });
           }
-        } else {
-          console.warn(`[AUTH] RESEND_API_KEY not configured. Generated OTP for ${email}: ${generatedOtp}`);
-        }
       } catch (emailError) {
         console.error('Failed to send OTP email:', emailError);
         return NextResponse.json({ error: 'Failed to send verification email' }, { status: 500 });

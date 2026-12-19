@@ -25,7 +25,7 @@ export default function FloatingWhatsApp() {
 
   return (
     <div
-      className={`pointer-events-none fixed bottom-6 right-6 z-50 flex items-center gap-3 transition-all duration-700 ${
+      className={`pointer-events-none fixed bottom-20 right-6 z-50 flex items-center gap-3 transition-all duration-700 sm:bottom-6 ${
         isVisible ? 'translate-y-0 opacity-100' : 'translate-y-20 opacity-0'
       }`}
     >
